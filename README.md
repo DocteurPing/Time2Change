@@ -70,6 +70,7 @@ Open `http://localhost` in your browser.
 | `api` | Built from `Dockerfile` (target `api`) | Internal only |
 | `ingestion` | Built from `Dockerfile` (target `ingestion`) | Internal only |
 | `frontend` | Built from `Dockerfile.frontend` | `PORT` (default `80`) |
+| `postgres-test` | `postgres:16-alpine` | `127.0.0.1:5432` — tests only, not started by default |
 
 nginx is the only public entry point. It serves the WASM frontend and reverse-proxies `/currencies` and `/analyze` to the API container on the internal Docker network — the backend port is never exposed to the host.
 
@@ -153,6 +154,26 @@ trunk serve
 
 ## Running the tests
 
+The `infrastructure` tests run against a real PostgreSQL database. Start the one defined in `docker-compose.yml`:
+
+```sh
+docker compose up -d --wait postgres-test
+```
+
+Point `DATABASE_URL` at it, either in `.env` or in your shell:
+
+```sh
+DATABASE_URL=postgres://time2change:time2change@localhost:5432/time2change_test
+```
+
+Then run the tests:
+
 ```sh
 cargo test --workspace
+```
+
+If they fail with `PoolTimedOut`, the test database isn't running. Its data is kept in memory and is separate from the app's `postgres` service. To remove it:
+
+```sh
+docker compose rm -sf postgres-test
 ```

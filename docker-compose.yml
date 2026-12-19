@@ -25,6 +25,37 @@ services:
       retries: 5
       start_period: 10s
 
+  # ── Test database ─────────────────────────────────────────────────────────
+  # Used by `cargo test`, never by the app. It sits behind a profile, so a plain
+  # `docker compose up` skips it. Start it with:
+  #
+  #   docker compose up -d --wait postgres-test
+  #
+  # Credentials are fixed and match CI. Data lives in memory and is discarded
+  # when the container stops.
+  postgres-test:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: time2change
+      POSTGRES_PASSWORD: time2change
+      POSTGRES_DB: time2change_test
+    ports:
+      - "127.0.0.1:5432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # Checks over TCP: during first-time setup Postgres only listens on its
+      # Unix socket, which would report healthy too early.
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U time2change -d time2change_test",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
   # ── API server ────────────────────────────────────────────────────────────
   # Not exposed on the host.  All traffic reaches it through nginx.
   api:
